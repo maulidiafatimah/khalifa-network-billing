@@ -1,0 +1,52 @@
+/* Khalifa design system for the independent customer portal. */
+:root{--ink:#18233e;--muted:#586882;--blue:#1247cf;--blue-dark:#103baf;--line:#dfe5ef;--bg:#f3f6fb;--radius:15px}
+body{font-family:Inter,"Segoe UI",system-ui,sans-serif;background:var(--bg)}
+.portal{max-width:640px;padding:0 20px calc(91px + env(safe-area-inset-bottom));background:var(--bg);border:0}
+.portal-topbar{min-height:76px;margin:0 -20px 24px;padding:12px 20px;position:sticky;top:0;background:#fff;z-index:8;border-bottom:1px solid var(--line)}
+.portal-logo{display:flex;align-items:center;flex:0 1 130px;min-width:78px}
+.portal-logo img{width:100%;max-width:130px;height:45px;object-fit:contain;display:block}
+.portal-topuser{display:flex;align-items:center;gap:8px;min-width:0;max-width:70%}
+.portal-person{min-width:0;text-align:right;line-height:1.35}
+.portal-person strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700}
+.portal-person small{font-size:11px;color:var(--muted)}
+.portal-topuser form{margin:0;flex-shrink:0}
+.portal-topuser .avatar{background:#e7eeff;color:var(--blue);border:0;border-radius:11px;flex-basis:37px;width:37px;height:37px}
+.portal-topuser .portal-logout{font-size:12px;min-height:40px;background:white;color:#344866;border:1px solid var(--line);padding:8px 12px;border-radius:9px}
+.greeting h1{font-size:clamp(23px,5vw,28px);font-weight:760;color:var(--ink)}
+.bill{background:linear-gradient(142deg,#192f88,#273ba6 65%,#3949ad);border-radius:17px;box-shadow:0 8px 24px #14318a20}
+.bill-amount{font-size:clamp(26px,7vw,32px)}
+.panel,.page-summary{border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 13px #142b6009}
+.section-head h2{font-size:16px;font-weight:750}
+.btn{font-size:13px;font-weight:650;min-height:44px;border-radius:9px}
+.btn-primary{background:var(--blue);box-shadow:none}
+.btn-secondary{background:#fff;border:1px solid var(--line);color:#344866}
+.field,.filter-grid select{border-radius:9px;border-color:#d2dce9}
+.portal-shortcut-action{font-size:12px;font-weight:700;color:var(--blue);white-space:nowrap}
+.bottom-nav{width:min(100%,640px);padding:7px 13px calc(7px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -5px 22px #14233e09}
+.nav-item{min-height:56px;gap:5px;font-size:11px;color:var(--muted);border-radius:10px}
+.nav-item svg{width:21px;height:21px}
+.nav-item.active{background:#e7eeff;color:#1247cf;font-weight:750}
+.auth-shell{background:radial-gradient(ellipse at 10% 15%,#2e4fa7,transparent 55%),linear-gradient(155deg,#102b78,#101c45 75%);padding:28px 18px}
+.auth-inner{max-width:438px}
+.auth-brand{margin:0 0 20px}
+.auth-brand .brand{display:flex;align-items:center;gap:14px;color:white}
+.auth-brand .brand-name{color:#fff;font-size:16px}
+.auth-brand .brand-sub{color:#d3e0ff}
+.portal-brand-logo{width:136px;height:55px;object-fit:contain;padding:6px 8px;background:#fff;border-radius:10px;flex-shrink:0}
+.auth-card{border:0;border-radius:18px;padding:28px 24px;box-shadow:0 20px 45px #08163738}
+.auth-title{font-size:26px;font-weight:760}
+.auth-footer,.auth-footer a{color:#e2eaff}
+.auth-card .btn-primary{min-height:46px}
+@media(min-width:700px){
+ .portal{border-inline:1px solid #e0e6f1;min-height:100dvh}
+}
+@media(max-width:430px){
+ .portal{padding-inline:14px}
+ .portal-topbar{margin-inline:-14px;padding-inline:14px}
+ .portal-topuser .avatar{display:none}
+ .portal-person strong{font-size:12px}
+ .portal-logo{flex-basis:112px}
+ .portal-logo img{height:39px}
+}
+@media(max-width:340px){.portal-topbar{gap:7px}.portal-logo{min-width:72px;flex-basis:83px}.portal-topuser{gap:5px}.portal-topuser .portal-logout{padding-inline:8px}.auth-brand .brand{gap:9px}.portal-brand-logo{width:110px}}
+@media print{.portal-topbar,.bottom-nav{display:none!important}.portal{padding:0;border:0}}

@@ -1,0 +1,5 @@
+node_modules/
+.wa-local/
+.wwebjs_cache/
+.wwebjs_auth/
+.env

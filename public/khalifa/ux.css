@@ -1,0 +1,16 @@
+/* Shared feedback, deliberately independent of page layout and theme. */
+.kn-ux-restoring,.kn-ux-restoring *{scroll-behavior:auto!important}
+.kn-ux-toasts{position:fixed;z-index:100000;top:16px;right:16px;width:min(390px,calc(100vw - 32px));display:grid;gap:9px;pointer-events:none;font-family:Inter,"Segoe UI",system-ui,sans-serif}
+.kn-ux-toast{pointer-events:auto;display:flex;align-items:flex-start;gap:12px;padding:14px 12px 14px 16px;background:#fff;border:1px solid #d9e8e2;border-left:4px solid #168454;border-radius:12px;box-shadow:0 9px 28px #14233e24;color:#14233e;animation:kn-ux-in .17s ease-out}
+.kn-ux-toast.is-error{border-color:#f1d5da;border-left-color:#bd2541}.kn-ux-toast.is-info{border-color:#d9e5fb;border-left-color:#245de8}
+.kn-ux-toast-content{min-width:0;flex:1;display:grid;gap:4px;font-size:13px;line-height:1.45;overflow-wrap:anywhere;max-height:42vh;overflow:auto}
+.kn-ux-toast-content strong{font-size:12px;color:#166534}.kn-ux-toast.is-error strong{color:#a71f38}.kn-ux-toast.is-info strong{color:#1949ac}
+.kn-ux-toast-close{font:inherit;font-size:22px;line-height:1;border:0;border-radius:7px;background:#f1f4fa;color:#64748b;min-width:30px;height:30px;cursor:pointer}
+.kn-ux-toast-close:focus-visible{outline:2px solid #245de8;outline-offset:2px}
+form[data-kn-submitting] :is(button[type="submit"],input[type="submit"]){opacity:.65;cursor:wait}
+tr[data-kn-wa-busy] :is(button,input){cursor:wait}
+@keyframes kn-ux-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+@media(max-width:560px){.kn-ux-toasts{top:10px;right:10px;width:calc(100vw - 20px)}}
+@media(prefers-reduced-motion:reduce){.kn-ux-toast{animation:none}}
+@media print{.kn-ux-toasts{display:none!important}}
+[data-kn-wa-queue-customer][hidden]{display:none!important}

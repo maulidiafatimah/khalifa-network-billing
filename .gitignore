@@ -1,0 +1,47 @@
+# Confidential configuration
+.env
+.env.*
+!/.env.example
+auth.json
+*.key
+*.pem
+*.pfx
+# Dependencies
+/vendor/
+/node_modules/
+**/node_modules/
+# Laravel runtime
+/storage/**
+!/storage/**/
+!/storage/**/.gitignore
+/bootstrap/cache/*
+!/bootstrap/cache/.gitignore
+/public/storage
+/public/build
+/public/hot
+# WhatsApp private sessions
+**/.wa-local/
+**/.wwebjs_auth/
+**/.wwebjs_cache/
+**/.wa-test-session/
+**/browser-cache/
+# Database and backup files
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.zip
+*.bak*
+*.backup*
+*.log
+.kn-*-backup/
+.genieacs-backup/
+Khalifa_Full_Backup*/
+# Development files
+/.vscode/
+/.idea/
+/.fleet/
+/.nova/
+/.zed/
+/.phpunit.cache/
+.phpunit.result.cache
