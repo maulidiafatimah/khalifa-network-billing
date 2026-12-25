@@ -29,20 +29,7 @@ return new class extends Migration
         |--------------------------------------------------------------------------
         */
 
-        if (DB::table('service_points')->count() === 0) {
-            DB::table('service_points')->insert([
-                [
-                    'name' => 'Kp. Semi',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ],
-                [
-                    'name' => 'Curug',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ],
-            ]);
-        }
+        // Titik layanan dibuat oleh admin; tidak memasukkan data dummy.
 
         /*
         |--------------------------------------------------------------------------

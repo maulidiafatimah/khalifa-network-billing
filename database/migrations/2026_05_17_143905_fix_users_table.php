@@ -3,29 +3,20 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
-    public function up()
-{
-    Schema::table('users', function (Blueprint $table) {
-        if (!Schema::hasColumn('users', 'username')) {
-            $table->string('username')->unique()->after('name');
+    public function up(): void
+    {
+        // Reconciled: auth bootstrap creates the complete users table.
+        if (!Schema::hasColumns('users', ['id', 'username', 'role'])) {
+            throw new RuntimeException('Struktur akun belum lengkap; periksa migration auth bootstrap.');
         }
-        if (!Schema::hasColumn('users', 'role')) {
-            $table->string('role')->default('kolektor')->after('password');
-        }
-    });
-}
+    }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        //
+        throw new RuntimeException('Migration rekonsiliasi tidak dapat di-rollback otomatis. Gunakan backup terverifikasi.');
     }
 };
