@@ -684,6 +684,109 @@
 
                 </section>
 
+                <section class="setting-card" id="database-backup">
+                    <div class="card-header"><div class="card-icon">@include('partials.kn-icon',['name'=>'store'])</div><div><h3 style="margin:0">Backup dan Restore Database</h3><p class="form-hint">Cadangkan data pelanggan, transaksi, pengguna, kolektor dan pengaturan.</p></div></div>
+                    <div style="padding:18px;line-height:1.6">
+                        <p style="font-size:12px;margin-top:0">File backup terenkripsi (.knbackup), hanya dapat dipulihkan dengan APP_KEY dan struktur database yang sama. Simpan file secara privat. Backup ini tidak mencakup file PDF, sesi WhatsApp, konfigurasi server, atau aset.</p>
+                        <form method="POST" action="{{ route('settings.database.backup') }}" data-no-loading data-kn-ux-skip>
+                            @csrf
+                            <label for="backup-password" class="form-label">Password Admin</label>
+                            <input class="form-control" id="backup-password" name="password" type="password" autocomplete="current-password" required>
+                            <button type="submit" class="btn-primary" style="margin-top:10px">Unduh Backup</button>
+                        </form>
+                        <hr style="border:0;border-top:1px solid #e2e8f0;margin:22px 0">
+                        <h3 style="font-size:15px;margin:0 0 8px">Restore Database</h3>
+                        <p style="font-size:12px;color:#9a3412">Restore mengganti data saat ini, bukan menggabungkannya. Sistem akan mengunci akses sementara, membuat backup pemulihan privat, dan menonaktifkan pengiriman WA serta izin penerima setelah restore. Semua pengguna harus login ulang.</p>
+                        @if(config('khalifa_backup.allow_restore') && config('session.driver') === 'database' && (!config('session.connection') || config('session.connection') === config('database.default')))
+                            <form id="knRestoreForm" method="POST" action="{{ route('settings.database.restore') }}" enctype="multipart/form-data" data-kn-ux-skip>
+                                @csrf
+                                <label for="restore-file" class="form-label">File backup (.knbackup)</label>
+                                <input class="form-control" id="restore-file" type="file" name="backup_file" accept=".knbackup" required>
+                                <label for="restore-password" class="form-label" style="margin-top:12px">Password Admin</label>
+                                <input class="form-control" id="restore-password" type="password" name="password" autocomplete="current-password" required>
+                                <button type="button" id="knRestorePreview" class="btn-primary" style="margin-top:12px">Periksa Isi Backup</button>
+                                <div id="knRestoreSummary" hidden role="status" aria-live="polite" style="margin-top:14px;padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;white-space:pre-line;font-size:13px"></div>
+                                <div id="knRestoreConfirm" hidden>
+                                    <input type="hidden" id="knRestoreTicket" name="restore_ticket" value="">
+                                    <label for="restore-confirm" class="form-label" style="margin-top:12px">Ketik RESTORE untuk konfirmasi</label>
+                                    <input class="form-control" id="restore-confirm" name="confirmation" autocomplete="off" required disabled>
+                                    <label style="display:block;font-size:12px;margin:12px 0"><input type="checkbox" id="knRestoreAgree" name="agree" value="1" required disabled> Saya memahami data sekarang akan diganti dan pengaturan kirim WA akan dinonaktifkan.</label>
+                                    <button type="submit" id="knRestoreSubmit" class="btn-primary" style="background:#b91c1c" disabled>Pulihkan Database</button>
+                                </div>
+                            </form>
+                            <script>
+                            (() => {
+                                const form=document.getElementById('knRestoreForm');
+                                const preview=document.getElementById('knRestorePreview');
+                                const file=document.getElementById('restore-file');
+                                const password=document.getElementById('restore-password');
+                                const summary=document.getElementById('knRestoreSummary');
+                                const confirmation=document.getElementById('knRestoreConfirm');
+                                const ticket=document.getElementById('knRestoreTicket');
+                                const fields=[document.getElementById('restore-confirm'),document.getElementById('knRestoreAgree'),document.getElementById('knRestoreSubmit')];
+                                let revision=0, checking=false, submitted=false;
+                                const reset=()=> {
+                                    revision++;
+                                    ticket.value='';
+                                    confirmation.hidden=true;
+                                    fields.forEach(field=>field.disabled=true);
+                                    fields[0].value='';
+                                    fields[1].checked=false;
+                                    summary.hidden=true;
+                                };
+                                file.addEventListener('change',reset);
+                                password.addEventListener('input',reset);
+                                preview.addEventListener('click',async()=>{
+                                    if(checking || !file.reportValidity() || !password.reportValidity())return;
+                                    reset();
+                                    const version=revision;
+                                    checking=true;
+                                    preview.disabled=true;
+                                    summary.hidden=false;
+                                    summary.textContent='Memeriksa format dan data backup...';
+                                    try{
+                                        const data=new FormData();
+                                        data.append('_token',form.elements._token.value);
+                                        data.append('backup_file',file.files[0]);
+                                        data.append('password',password.value);
+                                        const response=await fetch(@json(route('settings.database.preview', [], false)),{
+                                            method:'POST',body:data,credentials:'same-origin',headers:{Accept:'application/json'},
+                                        });
+                                        const result=await response.json();
+                                        if(version!==revision)return;
+                                        if(!response.ok || !result.ticket || !result.summary)throw new Error(result.message || 'File tidak dapat diperiksa.');
+                                        const detail=result.summary;
+                                        summary.textContent=['Backup terverifikasi · '+detail.created_at,
+                                            'Pelanggan: '+detail.customers,'Transaksi: '+detail.payments,
+                                            'Pengguna: '+detail.users,'Kolektor: '+detail.collectors,
+                                            'Total record: '+detail.total_rows,'Konfirmasi berlaku 5 menit.'].join('\n');
+                                        ticket.value=result.ticket;
+                                        confirmation.hidden=false;
+                                        fields.forEach(field=>field.disabled=false);
+                                    }catch(error){
+                                        if(version===revision)summary.textContent=error.message || 'Pemeriksaan gagal. Coba kembali.';
+                                    }finally{
+                                        checking=false;
+                                        preview.disabled=false;
+                                    }
+                                });
+                                form.addEventListener('submit',event=>{
+                                    if(submitted || !ticket.value || checking || fields[0].value!=='RESTORE' || !fields[1].checked){
+                                        event.preventDefault();return;
+                                    }
+                                    submitted=true;
+                                    if(!confirm('Pulihkan database dari file ini? Data saat ini akan diganti.')){
+                                        submitted=false;event.preventDefault();return;
+                                    }
+                                });
+                            })();
+                            </script>
+                        @else
+                            <p class="form-hint">Restore belum diaktifkan pada server. Operator menyiapkan izin dan sesi database satu kali saat deployment. Setelah itu Admin dapat melakukan restore dari halaman ini.</p>
+                            <button type="button" class="btn-primary" disabled style="opacity:.5">Pulihkan Database</button>
+                        @endif
+                    </div>
+                </section>
             </div>
 
         </section>

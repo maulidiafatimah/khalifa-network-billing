@@ -12,13 +12,30 @@ use App\Services\WhatsAppNodeClient;
 use App\Services\WhatsAppInvoicePdfService;
 use App\Services\WhatsAppInvoiceDetailsService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\{DB,Hash};
+use App\Support\SecurityAudit;
 
 class WhatsAppGatewayController extends Controller
 {
     private function guardAdmin(): void
     {
         abort_unless(auth()->user()->role === 'admin', 403);
+    }
+
+    // Serialize explicit account changes with settings updates on the primary DB.
+    // The WA worker is separately protected by its existing dispatch claim and
+    // the Node busy/disconnecting checks. No transaction spans a network call.
+    private function accountSettingsLock(callable $action)
+    {
+        $db=DB::connection();
+        $name='kn-wa-settings-'.substr(hash('sha256',$db->getDatabaseName()),0,40);
+        $lock=$db->selectOne('SELECT GET_LOCK(?,0) AS acquired',[$name],false);
+        if ((int)($lock->acquired??0)!==1) return null;
+        try {
+            return $action();
+        } finally {
+            $db->selectOne('SELECT RELEASE_LOCK(?) AS released',[$name],false);
+        }
     }
 
     public function index(Request $request, Service $service)
@@ -46,7 +63,11 @@ class WhatsAppGatewayController extends Controller
                     ->orWhere('phone', 'like', '%'.$search.'%');
             }))
             ->orderByDesc('scheduled_on')->orderByDesc('id')
-            ->paginate(12, ['*'], 'reminder_page')->withQueryString();
+            ->paginate(12, [
+                'id','customer_id','customer_name','phone','amount','due_on','scheduled_on',
+                'message_type','message','source','status','note','opened_at','confirmed_at',
+                'payment_id','dispatch_key','dispatch_mode','invoice_context',
+            ], 'reminder_page')->withQueryString();
 
         $counts = Reminder::selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $customers = Pelanggan::query()
@@ -55,15 +76,18 @@ class WhatsAppGatewayController extends Controller
                 $s->where('customer_name', 'like', '%'.$customerSearch.'%')
                     ->orWhere('phone', 'like', '%'.$customerSearch.'%');
             }))
-            ->orderBy('customer_name')->paginate(10, ['*'], 'customer_page')->withQueryString();
+            ->orderBy('customer_name')->orderBy('id')->paginate(10, ['id','customer_name','phone'], 'customer_page')->withQueryString();
 
-        // Hanya pelanggan di halaman ini, tanpa mengubah tabel customers.
-        $recipients = Recipient::whereIn('customer_id', $customers->pluck('id'))->get()->keyBy('customer_id');
+        // One permission lookup for both paginated tables. The results are
+        // fresh for this request and are not used to authorize a send.
+        $recipientIds = $customers->pluck('id')->merge($reminders->pluck('customer_id'))
+            ->filter()->unique()->values();
+        $recipients = Recipient::whereIn('customer_id', $recipientIds)
+            ->get(['customer_id','phone','enabled','invoice_enabled','testing_enabled'])->keyBy('customer_id');
         $normalized = $customers->getCollection()->mapWithKeys(fn($c) => [$c->id => $service->normalizePhone($c->phone)]);
 
         $testMode = (bool)config('khalifa_whatsapp.test_mode',true);
-        $queueRecipients = Recipient::whereIn('customer_id', $reminders->pluck('customer_id'))
-            ->get()->keyBy('customer_id');
+        $queueRecipients = $recipients;
         $wait = $gateway->last_opened_at
             ? max(0, 20 - (now()->timestamp - $gateway->last_opened_at->timestamp)) : 0;
         return view('whatsapp.index', compact(
@@ -75,19 +99,62 @@ class WhatsAppGatewayController extends Controller
     {
         $this->guardAdmin();
         $settings = $service->settings();
-        $status = $node->status();
+        $status = $node->panelStatus();
         $state = (string)($status['state'] ?? 'Offline');
         $qr = $status['qr'] ?? null;
         if (!is_string($qr) || !str_starts_with($qr,'data:image/png;base64,') || strlen($qr)>200000) $qr=null;
         return response()->json([
             'state'=>$state,
+            'due_date'=>(string) (Setting::where('key','due_date')->value('value') ?? ''),
             'qr'=>$qr,
             'sender'=>$status['sender'] ?? null,
             'auto_send'=>(bool)$settings->auto_send,
+            'auto_queue'=>(bool)$settings->auto_queue,
+            'gateway_online'=>!in_array($state,['Offline','NotConfigured','Unauthorized'],true),
+            'can_disconnect'=>(bool)($status['canDisconnect'] ?? false),
+            'disconnect_supported'=>(bool)($status['disconnectSupported'] ?? false),
+            'connection_id'=>$status['connectionId'] ?? null,
+            'busy'=>(bool)($status['busy'] ?? false),
             'worker_online'=>$settings->worker_seen_at && now()->timestamp-$settings->worker_seen_at->timestamp<125,
             'test_mode'=>(bool)config('khalifa_whatsapp.test_mode',true),
             'test_policy'=>$status['testPolicy'] ?? null,
         ])->header('Cache-Control','no-store, private');
+    }
+
+    public function disconnect(Request $request, WhatsAppNodeClient $node, Service $service)
+    {
+        $this->guardAdmin();
+        $data=$request->validate([
+            'password'=>'required|string|max:255',
+            'connection_id'=>'required|uuid',
+            'confirm'=>'accepted',
+        ]);
+        if (!Hash::check($data['password'],$request->user()->password)) {
+            return response()->json(['message'=>'Password Admin tidak sesuai.'],422);
+        }
+        $response=$this->accountSettingsLock(function() use ($request,$data,$node,$service) {
+            $status=$node->status();
+            if (($status['state']??null)!=='Ready' || empty($status['canDisconnect'])
+                || ($status['connectionId']??null)!==$data['connection_id']) {
+                return response()->json(['message'=>'Koneksi berubah atau gateway sedang sibuk. Periksa koneksi dan coba lagi.'],409);
+            }
+            // Auto-send must be manually reviewed and re-enabled after linking a new account.
+            // Keep invoices, queue entries, delivery receipts, and recipient consent intact.
+            $service->settings()->update(['auto_send'=>false]);
+            $reply=$node->disconnect($data['connection_id']);
+            $service->settings()->update(['auto_send'=>false]);
+            $accepted=($reply['state']??null)==='disconnecting';
+            SecurityAudit::record('whatsapp.disconnect',['actor_id'=>(int)$request->user()->id,'role'=>'admin',
+                'outcome'=>$accepted?'accepted':'not_confirmed']);
+            return response()->json([
+                'ok'=>$accepted,
+                'auto_send'=>false,
+                'message'=>$accepted
+                    ? 'Permintaan diterima. Tunggu QR baru. Aktifkan auto-send lagi setelah menautkan akun yang benar.'
+                    : 'Logout belum dapat dipastikan. Auto-send dinonaktifkan. Periksa status koneksi sebelum mencoba lagi.',
+            ],$accepted?202:409)->header('Cache-Control','private, no-store');
+        });
+        return $response ?? response()->json(['message'=>'Pengaturan WhatsApp sedang diproses. Coba lagi.'],409);
     }
 
     public function invoicePdf($id, WhatsAppInvoicePdfService $pdf, Service $service)
@@ -136,7 +203,7 @@ class WhatsAppGatewayController extends Controller
         ])->header('Cache-Control','no-store');
     }
 
-    public function updateSettings(Request $request, Service $service)
+    public function updateSettings(Request $request, Service $service, WhatsAppNodeClient $node)
     {
         $this->guardAdmin();
         $data = $request->validate([
@@ -153,18 +220,28 @@ class WhatsAppGatewayController extends Controller
         if ($request->boolean('auto_send') && !preg_match('/^[a-f0-9]{64}$/i',(string)config('khalifa_whatsapp.token'))) {
             return back()->withInput()->with('error','Jalankan SETUP-WA.ps1 dan php artisan config:clear sebelum mengaktifkan auto-send.');
         }
-        $gateway = $service->settings();
-        $gateway->update([
-            'auto_queue' => $request->boolean('auto_queue'),
-            'reminder_days' => array_values(array_map('intval', $data['reminder_days'])),
-            'message_template' => $data['message_template'],
-            'due_today_template'=>$data['due_today_template'],
-            'invoice_template'=>$data['invoice_template'],
-            'collector_invoice_template'=>$data['collector_invoice_template'],
-            'auto_invoice'=>$request->boolean('auto_invoice'),
-            'auto_send'=>$request->boolean('auto_send'),
-        ]);
-        return back()->with('success', 'Pengaturan reminder tersimpan. Template berlaku untuk antrean baru.');
+        $response=$this->accountSettingsLock(function() use ($request,$data,$service,$node) {
+            $gateway = $service->settings();
+            if ($request->boolean('auto_send') && !$gateway->auto_send) {
+                $status=$node->status();
+                if (($status['state']??null)!=='Ready'
+                    || (bool)($status['testMode']??true)!==(bool)config('khalifa_whatsapp.test_mode',true)) {
+                    return back()->withInput()->with('error','Tautkan akun WhatsApp yang benar dan tunggu status Terhubung sebelum mengaktifkan auto-send.');
+                }
+            }
+            $gateway->update([
+                'auto_queue' => $request->boolean('auto_queue'),
+                'reminder_days' => array_values(array_map('intval', $data['reminder_days'])),
+                'message_template' => $data['message_template'],
+                'due_today_template'=>$data['due_today_template'],
+                'invoice_template'=>$data['invoice_template'],
+                'collector_invoice_template'=>$data['collector_invoice_template'],
+                'auto_invoice'=>$request->boolean('auto_invoice'),
+                'auto_send'=>$request->boolean('auto_send'),
+            ]);
+            return back()->with('success', 'Pengaturan reminder tersimpan. Template berlaku untuk antrean baru.');
+        });
+        return $response ?? back()->withInput()->with('error','Pengaturan WhatsApp sedang diproses. Coba lagi.');
     }
 
     // Preserve the existing form/redirect fallback. JSON is only requested by

@@ -10,7 +10,7 @@ use RuntimeException;
 
 class WhatsAppInvoicePdfService
 {
-    public function build(Reminder $entry): array
+    public function build(Reminder $entry, bool $reprint = false): array
     {
         $payment = Pembayaran::with('pelanggan.paket')->find($entry->payment_id);
         if (!$payment || !$payment->pelanggan || $payment->status_payment !== 'Lunas'
@@ -24,12 +24,19 @@ class WhatsAppInvoicePdfService
         // when package names, addresses or company name change later.
         $disk = Storage::disk('local');
         $path = $entry->pdf_path;
-        if ($path && str_starts_with($path,'wa-invoices/') && $disk->exists($path)) {
+        if (!$reprint && is_string($path) && preg_match('~^wa-invoices/[0-9]{4}-[0-9]{2}/'.preg_quote($number,'~').'-[a-f0-9]{16}\\.pdf$~D',$path) && $disk->exists($path)) {
             return ['bytes'=>$disk->get($path),'filename'=>$filename,'path'=>$path];
         }
         $data=$entry->invoice_context??app(WhatsAppInvoiceDetailsService::class)->snapshot($payment,$payment->pelanggan);
-        $hash = substr(hash('sha256',json_encode($data, JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)),0,16);
-        $path = 'wa-invoices/'.$data['periodKey'].'/'.$number.'-'.$hash.'.pdf';
+        $layout = 'rc2:';
+        if ($reprint) {
+            $layout = 'reprint:'
+                .hash_file('sha256',resource_path('views/invoice/wa-pdf.blade.php')).':'
+                .hash_file('sha256',public_path('khalifa/invoice-logo.png')).':'
+                .hash_file('sha256',public_path('khalifa/invoice-router.png')).':';
+        }
+        $hash = substr(hash('sha256',$layout.json_encode($data, JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)),0,16);
+        $path = ($reprint ? 'invoice-reprints/' : 'wa-invoices/').$data['periodKey'].'/'.$number.'-'.$hash.'.pdf';
         $bytes = $disk->exists($path) ? $disk->get($path) : Pdf::loadView('invoice.wa-pdf',$data)
             ->setPaper('a4','portrait')
             ->setOption(['isRemoteEnabled'=>false,'isPhpEnabled'=>false,'isJavascriptEnabled'=>false])

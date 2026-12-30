@@ -11,7 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->web(append: [\App\Http\Middleware\KhalifaSecurityHeaders::class]);
+        $middleware->web(prepend: [\App\Http\Middleware\RestoreGateMiddleware::class], append: [\App\Http\Middleware\KhalifaSecurityHeaders::class]);
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminOnly::class,
             'role' => \App\Http\Middleware\RoleCheck::class,

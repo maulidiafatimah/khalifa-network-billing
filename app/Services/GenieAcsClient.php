@@ -18,14 +18,65 @@ class GenieAcsClient
     private function read(array $query, int $limit, int $skip = 0): array
     {
         $url = rtrim((string) config('genieacs.url'), '/');
-        // Phase one deliberately supports only a local NBI. No SSRF or forwarding
-        // device requests to arbitrary hosts; no redirect following.
-        if (!in_array($url, ['http://127.0.0.1:7557', 'http://localhost:7557'], true)) {
-            throw new RuntimeException('Alamat NBI lokal tidak valid.');
+        $local = in_array($url, [
+            'http://127.0.0.1:7557',
+            'http://localhost:7557',
+        ], true);
+
+        if (!$local) {
+            $approved = rtrim((string) config('genieacs.allowed_nbi_url', ''), '/');
+
+            if ($approved === '' || $approved !== $url ||
+                !preg_match('~^https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?$~D', $url)) {
+                throw new RuntimeException('Alamat NBI belum disetujui.');
+            }
+
+            $parts = parse_url($url);
+            $host = $parts['host'] ?? '';
+            $scheme = $parts['scheme'] ?? '';
+
+            $private = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+                && preg_match('/^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)/', $host);
+
+            if ($scheme !== 'https' &&
+                (!$private || ($parts['port'] ?? 0) !== 7557)) {
+                throw new RuntimeException('NBI HTTP harus menggunakan jaringan privat.');
+            }
         }
 
-        $response = Http::acceptJson()->connectTimeout(2)->timeout(4)
-            ->withoutRedirecting()->get($url.'/devices', [
+        $request = Http::acceptJson()
+            ->connectTimeout(2)
+            ->timeout(4)
+            ->withoutRedirecting();
+
+        $auth = strtolower((string) config('genieacs.nbi_auth', 'none'));
+
+        if ($auth !== 'none' && !str_starts_with($url, 'https://')) {
+            throw new RuntimeException('Koneksi dengan kredensial memerlukan HTTPS.');
+        }
+
+        if ($auth === 'basic') {
+            $username = (string) config('genieacs.nbi_username');
+            $password = (string) config('genieacs.nbi_password');
+
+            if ($username === '' || $password === '') {
+                throw new RuntimeException('Kredensial NBI belum lengkap.');
+            }
+
+            $request = $request->withBasicAuth($username, $password);
+        } elseif ($auth === 'bearer') {
+            $token = (string) config('genieacs.nbi_token');
+
+            if ($token === '') {
+                throw new RuntimeException('Token NBI belum tersedia.');
+            }
+
+            $request = $request->withToken($token);
+        } elseif ($auth !== 'none') {
+            throw new RuntimeException('Metode autentikasi NBI tidak valid.');
+        }
+
+        $response = $request->get($url.'/devices', [
                 'query' => json_encode((object) $query, JSON_THROW_ON_ERROR),
                 'projection' => self::PROJECTION,
                 'sort' => json_encode(['_id' => 1], JSON_THROW_ON_ERROR),

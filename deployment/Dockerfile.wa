@@ -1,0 +1,19 @@
+# Template for owner review. Build context: repository root.
+# Pin the reviewed base digest in the actual deployment.
+FROM node:22-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates fonts-liberation libasound2 libatk-bridge2.0-0 libatk1.0-0 \
+    libcups2 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0 libgtk-3-0 libnspr4 \
+    libnss3 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 \
+    libxkbcommon0 libxrandr2 xdg-utils \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/khalifa-wa
+ENV NODE_ENV=production PUPPETEER_CACHE_DIR=/opt/khalifa-wa/browser-cache \
+    WA_GATEWAY_BIND=0.0.0.0 WA_GATEWAY_DATA_DIR=/var/lib/khalifa-wa
+RUN mkdir -p /var/lib/khalifa-wa /opt/khalifa-wa/browser-cache && chown -R node:node /opt/khalifa-wa /var/lib/khalifa-wa
+COPY --chown=node:node wa-node/package.json wa-node/package-lock.json ./
+USER node
+RUN npm ci --omit=dev
+COPY --chown=node:node wa-node/server.cjs wa-node/ledger.cjs ./
+EXPOSE 3210
+CMD ["node", "server.cjs"]

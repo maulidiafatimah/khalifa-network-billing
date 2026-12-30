@@ -110,6 +110,7 @@ Route::middleware(['auth'])->group(function () {
         // WhatsApp Web reminder (khusus admin)
         Route::get('/whatsapp-gateway', [WhatsAppGatewayController::class, 'index'])->name('whatsapp.index');
         Route::get('/whatsapp-gateway/connection', [WhatsAppGatewayController::class, 'connection'])->name('whatsapp.connection');
+        Route::post('/whatsapp-gateway/disconnect', [WhatsAppGatewayController::class, 'disconnect'])->middleware('throttle:3,1')->name('whatsapp.disconnect');
         Route::get('/whatsapp-gateway/invoice-pdf/{id}', [WhatsAppGatewayController::class, 'invoicePdf'])->name('whatsapp.invoice.pdf');
         Route::post('/whatsapp-gateway/retry/{id}', [WhatsAppGatewayController::class, 'retry'])->name('whatsapp.retry');
         Route::get('/whatsapp-gateway/due-date', [WhatsAppGatewayController::class, 'dueDate'])->name('whatsapp.due-date');
@@ -284,4 +285,12 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/perangkat/hubungkan', [\App\Http\Controllers\GenieAcsController::class, 'linkForm'])->name('genieacs.link');
     Route::post('/perangkat/hubungkan', [\App\Http\Controllers\GenieAcsController::class, 'store'])->name('genieacs.store');
     Route::delete('/perangkat/pemetaan/{link}', [\App\Http\Controllers\GenieAcsController::class, 'destroy'])->whereNumber('link')->name('genieacs.destroy');
+});
+
+Route::get('/ringkasan-detail/{scope}/{kind}', [\App\Http\Controllers\StatisticDetailController::class, 'show'])->middleware(['auth','role:manager','throttle:90,1'])->name('statistics.detail');
+
+Route::middleware(['auth','admin','throttle:5,1'])->group(function () {
+    Route::post('/settings/database/backup', [\App\Http\Controllers\DatabaseBackupController::class,'download'])->name('settings.database.backup');
+    Route::post('/settings/database/preview', [\App\Http\Controllers\DatabaseBackupController::class,'preview'])->name('settings.database.preview');
+    Route::post('/settings/database/restore', [\App\Http\Controllers\DatabaseBackupController::class,'restore'])->name('settings.database.restore');
 });

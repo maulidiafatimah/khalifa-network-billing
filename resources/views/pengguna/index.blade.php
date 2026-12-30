@@ -928,7 +928,7 @@
             <!-- STATISTICS -->
             <section class="stats-grid">
 
-                <div class="stat-card">
+                <div class="stat-card" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'users','kind'=>'admin'], false) }}">
                     <div class="stat-top">
                         <div class="stat-label">TOTAL ADMIN</div>
                         <div class="stat-icon purple">A</div>
@@ -937,7 +937,7 @@
                     <div class="stat-note">Pengelola sistem</div>
                 </div>
 
-                <div class="stat-card">
+                <div class="stat-card" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'users','kind'=>'manager'], false) }}">
                     <div class="stat-top">
                         <div class="stat-label">TOTAL MANAGER</div>
                         <div class="stat-icon">M</div>
@@ -946,7 +946,7 @@
                     <div class="stat-note">Pemantau operasional</div>
                 </div>
 
-                <div class="stat-card">
+                <div class="stat-card" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'users','kind'=>'kolektor'], false) }}">
                     <div class="stat-top">
                         <div class="stat-label">TOTAL KOLEKTOR</div>
                         <div class="stat-icon green">K</div>
@@ -955,7 +955,7 @@
                     <div class="stat-note">Warung mitra</div>
                 </div>
 
-                <div class="stat-card">
+                <div class="stat-card" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'users','kind'=>'pelanggan'], false) }}">
                     <div class="stat-top">
                         <div class="stat-label">TOTAL PELANGGAN</div>
                         <div class="stat-icon orange">P</div>

@@ -336,32 +336,15 @@ class PembayaranController extends Controller
             ->where('status', Submission::APPROVED)->where('payment_id', $id)->firstOrFail();
         $pembayaran = Pembayaran::with('pelanggan.paket')
             ->where('status_payment', 'Lunas')->findOrFail($submission->payment_id);
-        return view('pembayaran.struk', compact('pembayaran'));
+        return $this->receiptPdf($pembayaran);
     }
 
     public function indexInvoice(Request $request)
     {
         abort_unless(in_array(auth()->user()->role, ['admin', 'manager']), 403);
-        $search = \App\Support\PagePerformance::text($request->query('search'));
-        $yearText = $request->query('year', '');
-        $monthText = $request->query('month', '');
-        $year = is_string($yearText) && preg_match('/^[0-9]{4}$/D', $yearText)
-            && (int) $yearText >= 1000 && (int) $yearText <= 9998 ? (int) $yearText : null;
-        $month = is_string($monthText) && preg_match('/^(0?[1-9]|1[0-2])$/D', $monthText)
-            ? (int) $monthText : null;
-        $query = Pembayaran::query()->where('status_payment', 'Lunas');
-
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $needle = '%'.$search.'%';
-                $q->whereHas('pelanggan', function ($customer) use ($needle) {
-                    $customer->where('customer_name', 'like', $needle)
-                        ->orWhereHas('paket', fn ($package) => $package->where('package_name', 'like', $needle));
-                })->orWhereRaw("CONCAT('INV-', LPAD(CAST(payments.id AS CHAR), GREATEST(5, CHAR_LENGTH(CAST(payments.id AS CHAR))), '0')) LIKE ?", [strtoupper($needle)]);
-            });
-        }
-        if ($year !== null) \App\Support\PagePerformance::period($query, 'payment_date', $year, $month);
-        elseif ($month !== null) $query->whereMonth('payment_date', $month);
+        $archive = app(\App\Services\InvoiceArchiveQuery::class);
+        [$search, $year, $month] = $archive->filters($request);
+        $query = $archive->query($search, $year, $month);
 
         $invoiceGroups = (clone $query)->selectRaw("DATE_FORMAT(payment_date, '%Y-%m') AS period_key, COUNT(*) AS invoice_count, SUM(amount_paid) AS invoice_total")
             ->groupByRaw("DATE_FORMAT(payment_date, '%Y-%m')")
@@ -370,8 +353,8 @@ class PembayaranController extends Controller
         $totalAmount = $invoiceGroups->sum('invoice_total');
         $availableYears = Pembayaran::where('status_payment', 'Lunas')
             ->selectRaw('YEAR(payment_date) AS invoice_year')->distinct()
-            ->orderByDesc('invoice_year')->pluck('invoice_year')->filter()->values();
-        $filters = array_filter(['search'=>$search, 'month'=>$month === null ? '' : str_pad((string) $month, 2, '0', STR_PAD_LEFT), 'year'=>$year], fn ($value) => $value !== '' && $value !== null);
+            ->orderByDesc('invoice_year')->pluck('invoice_year')->filter()->push(now('Asia/Jakarta')->year)->map(fn ($y) => (int)$y)->unique()->sortDesc()->values();
+        $filters = array_filter(['search'=>$search, 'month'=>$month === null ? 'all' : str_pad((string) $month, 2, '0', STR_PAD_LEFT), 'year'=>$year ?? 'all'], fn ($value) => $value !== '' && $value !== null);
         $requested = $request->query('period');
         $openPeriod = is_string($requested) && $invoiceGroups->has($requested) ? $requested : null;
         if ($requested === null && $filters) $openPeriod = $invoiceGroups->keys()->first();
@@ -392,7 +375,22 @@ class PembayaranController extends Controller
         abort_unless(in_array(auth()->user()->role, ['admin', 'manager']), 403);
         $pembayaran = Pembayaran::with('pelanggan.paket')
             ->where('status_payment', 'Lunas')->findOrFail($id);
-        return view('invoice.print', compact('pembayaran'));
+        return $this->receiptPdf($pembayaran);
+    }
+
+    private function receiptPdf(Pembayaran $payment)
+    {
+        $file = DB::transaction(function () use ($payment) {
+            $customer = Pelanggan::with('paket')->lockForUpdate()->findOrFail($payment->customer_id);
+            $current = Pembayaran::where('customer_id',$customer->id)->where('status_payment','Lunas')->lockForUpdate()->findOrFail($payment->id);
+            return app(\App\Services\CustomerPortalInvoiceService::class)->official($customer,$current);
+        },3);
+        return response($file['bytes'],200,[
+            'Content-Type'=>'application/pdf',
+            'Content-Disposition'=>'inline; filename="'.$file['filename'].'"',
+            'Cache-Control'=>'private, no-store',
+            'X-Content-Type-Options'=>'nosniff',
+        ]);
     }
 
     public function destroy($id)

@@ -1,0 +1,52 @@
+# Example only. Merge with the owner's real Compose and permissions.
+# Requires existing private network and persistent Laravel storage.
+services:
+  wa-node:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.wa
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    shm_size: "512m"
+    environment:
+      WA_GATEWAY_TOKEN: ${WA_GATEWAY_TOKEN:?operator must configure a fresh private token}
+      WA_GATEWAY_PORT: "3210"
+      WA_GATEWAY_BIND: "0.0.0.0"
+      WA_GATEWAY_DATA_DIR: /var/lib/khalifa-wa
+      WA_TEST_MODE: ${WA_TEST_MODE:-true}
+    volumes:
+      - wa-session:/var/lib/khalifa-wa
+    networks:
+      - billing-private
+    # No host port. Never expose this endpoint to the public internet.
+    # Chromium's sandbox must be supported by the host runtime; see README.
+  wa-worker:
+    image: ${KHALIFA_APP_IMAGE:?set the actual patched Laravel image}
+    restart: unless-stopped
+    init: true
+    working_dir: ${KHALIFA_APP_DIR:?set the actual Laravel container workdir}
+    command: ["php", "artisan", "wa:dispatch", "--watch"]
+    env_file:
+      - ${KHALIFA_APP_ENV_FILE:?set the private Laravel environment file}
+    environment:
+      WA_GATEWAY_URL: http://wa-node:3210
+      WA_GATEWAY_TOKEN: ${WA_GATEWAY_TOKEN:?must match wa-node}
+      WA_TEST_MODE: ${WA_TEST_MODE:-true}
+      KHALIFA_ALLOW_WEB_RESTORE: "true"
+      SESSION_DRIVER: database
+    volumes:
+      - billing-storage:${KHALIFA_APP_DIR:?set workdir}/storage
+    networks:
+      - billing-private
+    depends_on:
+      - wa-node
+volumes:
+  wa-session:
+  billing-storage:
+    external: true
+    name: ${KHALIFA_STORAGE_VOLUME:?set the existing shared Laravel storage volume}
+networks:
+  billing-private:
+    external: true
+    name: ${KHALIFA_NETWORK:?set the existing app and DB network}

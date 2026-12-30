@@ -745,7 +745,7 @@
 
         <section class="stats-grid">
 
-            <div class="stat-card">
+            <div class="stat-card" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'invoice','kind'=>'count'] + $filters, false) }}">
 
                 <div class="stat-top">
                     <span class="stat-label">TOTAL INVOICE</span>
@@ -768,7 +768,7 @@
 
             </div>
 
-            <div class="stat-card">
+            <div class="stat-card" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'invoice','kind'=>'amount'] + $filters, false) }}">
 
                 <div class="stat-top">
                     <span class="stat-label">TOTAL NOMINAL</span>
@@ -788,7 +788,7 @@
 
             </div>
 
-            <div class="stat-card">
+            <div class="stat-card" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'invoice','kind'=>'periods'] + $filters, false) }}">
 
                 <div class="stat-top">
                     <span class="stat-label">PERIODE ARSIP</span>
@@ -854,7 +854,7 @@
 
                 <select class="filter-input" id="monthFilter" name="month">
 
-                    <option value="">Semua Bulan</option>
+                    <option value="all" @selected($month === null)>Semua Bulan</option>
                     <option value="01" @selected($month === 1)>Januari</option>
                     <option value="02" @selected($month === 2)>Februari</option>
                     <option value="03" @selected($month === 3)>Maret</option>
@@ -880,7 +880,7 @@
 
                 <select class="filter-input" id="yearFilter" name="year">
 
-                    <option value="">Semua Tahun</option>
+                    <option value="all" @selected($year === null)>Semua Tahun</option>
 
                     @foreach($availableYears as $availableYear)
 

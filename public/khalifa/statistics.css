@@ -1,0 +1,13 @@
+[data-kn-stat]{cursor:pointer;transition:border-color .18s,box-shadow .18s}
+[data-kn-stat]:hover{border-color:#a8bdf3;box-shadow:0 5px 18px #1843a112}
+.kn-stat-open{display:inline-block;font:inherit;font-size:12px;font-weight:700;color:#1649bd;background:none;border:0;padding:6px 0 0;cursor:pointer;text-align:left}
+.kn-stat-open:focus-visible{outline:2px solid #2563eb;outline-offset:3px}
+.kn-stat-dialog{padding:0;border:1px solid #e1e7f0;border-radius:18px;color:#17233c;background:#fff;width:min(780px,calc(100% - 30px));max-height:85vh;box-shadow:0 22px 80px #101b3b40;font:inherit;overflow:auto}
+.kn-stat-dialog::backdrop{background:#14234466}
+.kn-stat-head,.kn-stat-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;border-bottom:1px solid #e6edf5}
+.kn-stat-head h2{margin:0;font-size:19px}.kn-stat-close{border:0;background:#f0f4fa;color:#394960;font-size:22px;width:36px;height:36px;border-radius:9px;cursor:pointer}
+.kn-stat-body{padding:20px 24px}.kn-stat-body label{display:block;font-size:12px;font-weight:700;margin-bottom:8px}
+.kn-stat-body input{width:100%;box-sizing:border-box;border:1px solid #dbe3f1;border-radius:10px;padding:10px 12px;font:inherit;font-size:13px}
+.kn-stat-status{font-size:12px;color:#64748b;margin:14px 0}.kn-stat-table{overflow:auto;max-height:43vh}.kn-stat-table table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}.kn-stat-table th,.kn-stat-table td{padding:12px 10px;border-bottom:1px solid #e7ecf4;overflow-wrap:anywhere}.kn-stat-table th{position:sticky;top:0;color:#475569;background:#f0f4fa;white-space:nowrap}
+.kn-stat-footer{border-bottom:0;border-top:1px solid #e6edf5;font-size:12px}.kn-stat-footer button{border:1px solid #d8e2f0;border-radius:8px;background:#f4f7fd;color:#1746a9;padding:9px 12px;font:inherit;font-weight:700;cursor:pointer}.kn-stat-footer button:disabled{opacity:.4;cursor:default}
+@media(max-width:600px){.kn-stat-head,.kn-stat-body,.kn-stat-footer{padding:15px}.kn-stat-table table{min-width:420px}}

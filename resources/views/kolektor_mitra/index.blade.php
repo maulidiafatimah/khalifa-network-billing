@@ -980,7 +980,7 @@
 
         <!-- STATISTIK -->
         <section class="stats-grid">
-            <div class="stat-card">
+            <div class="stat-card" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'collectors','kind'=>'all'], false) }}">
                 <div class="stat-top">
                     <div class="stat-label">TOTAL KOLEKTOR</div>
                     <div class="stat-icon">@include('partials.kn-icon',['name'=>'users'])</div>
@@ -989,7 +989,7 @@
                 <div class="stat-note">Akun Kolektor terdaftar</div>
             </div>
 
-            <div class="stat-card">
+            <div class="stat-card" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'collectors','kind'=>'assigned'], false) }}">
                 <div class="stat-top">
                     <div class="stat-label">PELANGGAN DITUGASKAN</div>
                     <div class="stat-icon green">@include('partials.kn-icon',['name'=>'check'])</div>
@@ -998,7 +998,7 @@
                 <div class="stat-note">Pelanggan yang sudah memiliki Kolektor</div>
             </div>
 
-            <div class="stat-card">
+            <div class="stat-card" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'collectors','kind'=>'unassigned'], false) }}">
                 <div class="stat-top">
                     <div class="stat-label">BELUM DITUGASKAN</div>
                     <div class="stat-icon purple">…</div>

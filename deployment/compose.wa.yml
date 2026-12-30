@@ -1,0 +1,67 @@
+services:
+  wa-node:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.wa
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    shm_size: "512m"
+    environment:
+      WA_GATEWAY_TOKEN: ${WA_GATEWAY_TOKEN:?required}
+      WA_GATEWAY_PORT: "3210"
+      WA_GATEWAY_BIND: "0.0.0.0"
+      WA_GATEWAY_DATA_DIR: /var/lib/khalifa-wa
+      WA_TEST_MODE: ${WA_TEST_MODE:-true}
+    volumes:
+      - wa-session:/var/lib/khalifa-wa
+    networks:
+      - billing-private
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3210/status',{headers:{authorization:'Bearer '+process.env.WA_GATEWAY_TOKEN},signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  wa-worker:
+    image: ${KHALIFA_APP_IMAGE:?required}
+    working_dir: ${KHALIFA_APP_DIR:?required}
+    user: ${KHALIFA_APP_USER:?required}
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 120s
+    command: ["php", "artisan", "wa:dispatch", "--watch"]
+    env_file:
+      - ${KHALIFA_APP_ENV_FILE:?required}
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      SESSION_DRIVER: database
+      WA_GATEWAY_URL: http://wa-node:3210
+      WA_GATEWAY_TOKEN: ${WA_GATEWAY_TOKEN:?required}
+      WA_TEST_MODE: ${WA_TEST_MODE:-true}
+    volumes:
+      - billing-storage:${KHALIFA_APP_DIR:?required}/storage
+    networks:
+      - billing-private
+    depends_on:
+      wa-node:
+        condition: service_healthy
+
+volumes:
+  wa-session:
+    external: true
+    name: ${KHALIFA_WA_VOLUME:?required}
+  billing-storage:
+    external: true
+    name: ${KHALIFA_STORAGE_VOLUME:?required}
+
+networks:
+  billing-private:
+    external: true
+    name: ${KHALIFA_NETWORK:?required}

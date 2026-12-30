@@ -743,9 +743,7 @@
 
                     <div class="brand-left">
 
-                        <div class="brand-logo">
-                            KN
-                        </div>
+                        <img class="brand-logo" src="data:image/png;base64,{{ base64_encode(file_get_contents(public_path('khalifa/invoice-logo.png'))) }}" alt="Khalifa Network" style="width:120px;height:48px;object-fit:contain;background:#fff;border-radius:0">
 
                         <div>
                             <div class="brand-name">

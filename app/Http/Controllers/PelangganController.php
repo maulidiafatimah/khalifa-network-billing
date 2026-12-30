@@ -177,86 +177,77 @@ class PelangganController extends Controller
 
     public function import(Request $request)
     {
+        abort_unless($request->user()->isAdmin(), 403);
         $request->merge(['kn_customer_form'=>'import']);
-        $request->validate([
-            'file_excel' => 'required|file|mimes:csv,txt',
-            'service_point_id' =>
-                'required|exists:service_points,id',
-        ], [
-            'service_point_id.required' =>
-                'Pilih titik layanan untuk data yang akan diimport.',
+        $validated = $request->validate([
+            'file_excel' => 'required|file|mimes:csv,txt|max:2048',
+            'service_point_id' => 'required|exists:service_points,id',
         ]);
-
-        $file = fopen(
-            $request->file('file_excel')->getRealPath(),
-            'r'
-        );
-
-        if (!$file) {
-            return back()->withErrors([
-                'file_excel' => 'File CSV tidak dapat dibaca.',
-            ])->withInput($request->only('kn_customer_form', 'service_point_id'));
-        }
-
-        fgetcsv($file, 1000, ',');
-
-        $count = 0;
-        $duplikat = 0;
-
-        while (($data = fgetcsv($file, 1000, ',')) !== false) {
-            if (empty(trim($data[0] ?? ''))) {
-                continue;
+        $file = fopen($request->file('file_excel')->getRealPath(), 'rb');
+        if (!$file) return back()->withErrors(['file_excel'=>'File CSV tidak dapat dibaca.'])->withInput();
+        try {
+            $first = fgets($file);
+            if ($first === false) return back()->withErrors(['file_excel'=>'File CSV kosong.'])->withInput();
+            $first = preg_replace('/^\xEF\xBB\xBF/', '', $first);
+            $expected = ['customer_name','phone','address','package_id'];
+            $delimiter = str_contains($first, ';') ? ';' : ',';
+            $header = array_map(fn($v)=>strtolower(trim((string)$v)), str_getcsv(trim($first), $delimiter, '"', ''));
+            if (count($header)!==4 || array_diff($expected,$header) || count(array_unique($header))!==4) {
+                return back()->withErrors(['file_excel'=>'Header tidak cocok. Unduh template baru: customer_name, phone, address, package_id.'])->withInput();
             }
-
-            $nama = trim($data[0]);
-            $phone = trim($data[1] ?? '0');
-            $address = trim($data[2] ?? '-');
-            $packageId = (int) ($data[3] ?? 1);
-
-            $exists = Pelanggan::where('customer_name', $nama)
-                ->where('phone', $phone)
-                ->exists();
-
-            if ($exists) {
-                $duplikat++;
-                continue;
+            $records = []; $line = 1; $invalid = 0; $issues = [];
+            $packages = Paket::pluck('id')->map(fn($id)=>(string)$id)->flip();
+            while (($fields = fgetcsv($file, 0, $delimiter, '"', '')) !== false) {
+                $line++;
+                if ($line > 5001) return back()->withErrors(['file_excel'=>'Maksimal 5.000 baris per file. Belum ada data yang diimpor.'])->withInput();
+                if (!array_filter($fields,fn($v)=>trim((string)$v)!=='')) continue;
+                $reason = null;
+                if (count($fields)!==4) $reason = 'Jumlah kolom tidak sesuai.';
+                else {
+                    $data = array_combine($header,array_map(fn($v)=>trim((string)$v),$fields));
+                    if (!mb_check_encoding(implode('', $data),'UTF-8')) $reason = 'Gunakan CSV UTF-8.';
+                    elseif ($data['customer_name']==='' || mb_strlen($data['customer_name'])>255) $reason = 'Nama wajib diisi, maksimal 255 karakter.';
+                    elseif (!ctype_digit($data['package_id']) || !$packages->has($data['package_id'])) $reason = 'ID paket tidak ditemukan.';
+                    elseif (mb_strlen($data['phone'])>30 || mb_strlen($data['address'])>1000) $reason = 'Nomor atau alamat terlalu panjang.';
+                }
+                if ($reason) { $invalid++; if(count($issues)<20) $issues[] = "Baris $line: $reason"; continue; }
+                $records[] = $data;
             }
+        } finally { fclose($file); }
 
-            if (!Paket::whereKey($packageId)->exists()) {
-                $duplikat++;
-                continue;
+        [$count,$duplikat] = \Illuminate\Support\Facades\DB::transaction(function () use ($records,$validated) {
+            ServicePoint::lockForUpdate()->findOrFail($validated['service_point_id']);
+            $access = app(\App\Services\CustomerPortalAccess::class);
+            $count = $duplikat = 0;
+            foreach ($records as $record) {
+                $phone = $record['phone'];
+                $canonical = $access->phone($phone);
+                $exists = Pelanggan::where('customer_name',$record['customer_name'])->get(['phone'])
+                    ->contains(fn($c)=>($canonical !== null && $canonical === $access->phone($c->phone)) || trim((string)$c->phone)===$phone);
+                if ($exists) { $duplikat++; continue; }
+                Pelanggan::create([
+                    'customer_name'=>$record['customer_name'],
+                    'phone'=>$phone,
+                    'address'=>$record['address']==='' ? null : $record['address'],
+                    'package_id'=>(int)$record['package_id'],
+                    'service_point_id'=>$validated['service_point_id'],
+                ]);
+                $count++;
             }
-
-            Pelanggan::create([
-                'customer_name' => $nama,
-                'phone' => $phone,
-                'address' => $address,
-                'package_id' => $packageId,
-                'service_point_id' => $request->service_point_id,
-            ]);
-
-            $count++;
-        }
-
-        fclose($file);
-
-        return back()->with(
-            'success',
-            "$count pelanggan berhasil diimport, $duplikat data dilewati."
-        );
+            return [$count,$duplikat];
+        },3);
+        return back()->with('success', "$count pelanggan diimpor, $duplikat duplikat, $invalid baris tidak valid.")
+            ->with('kn_import_summary', ['added'=>$count,'duplicate'=>$duplikat,'invalid'=>$invalid,'issues'=>$issues]);
     }
 
     public function downloadTemplate()
     {
-        $path = public_path('templates/format_pelanggan.csv');
-
-        if (file_exists($path)) {
-            return response()->download($path);
-        }
-
-        return back()->with(
-            'error',
-            'File template tidak ditemukan.'
-        );
+        abort_unless(auth()->user()->isAdmin(), 403);
+        return response()->streamDownload(function () {
+            $out = fopen('php://output','wb');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['customer_name','phone','address','package_id'], ',', '"', '');
+            fclose($out);
+        }, 'format_pelanggan.csv', ['Content-Type'=>'text/csv; charset=UTF-8','Cache-Control'=>'private, no-store']);
     }
 }

@@ -13,10 +13,10 @@
 </div>
 
 <div class="kn-grid four">
-    <article class="kn-card kn-kpi"><div class="kn-kpi-top">Total pelanggan<span class="kn-kpi-icon">@include('partials.kn-icon',['name'=>'users'])</span></div><div class="kn-kpi-value">{{ number_format($totalPelanggan,0,',','.') }}</div><a class="kn-kpi-foot" href="{{ route('pelanggan') }}">Data pelanggan</a></article>
-    <article class="kn-card kn-kpi"><div class="kn-kpi-top">Sudah bayar<span class="kn-kpi-icon green">@include('partials.kn-icon',['name'=>'check'])</span></div><div class="kn-kpi-value" style="color:#166534">{{ number_format($paidCount,0,',','.') }}</div><a class="kn-kpi-foot" href="{{ route('billing',['status'=>'paid']) }}">Lihat tagihan</a></article>
-    <article class="kn-card kn-kpi"><div class="kn-kpi-top">Belum lunas<span class="kn-kpi-icon red">@include('partials.kn-icon',['name'=>'alert'])</span></div><div class="kn-kpi-value">{{ number_format($unpaidCount,0,',','.') }}</div><a class="kn-kpi-foot" href="{{ route('billing',['status'=>'outstanding']) }}">Tagihan belum lunas</a></article>
-    <article class="kn-card kn-kpi"><div class="kn-kpi-top">Pemasukan bulan ini<button id="knPrivacy" class="kn-kpi-icon" type="button" style="border:0;cursor:pointer" aria-pressed="false" aria-label="Sembunyikan nominal pemasukan">@include('partials.kn-icon',['name'=>'eye'])</button></div><div class="kn-kpi-value" id="knRevenue" data-value="Rp {{ number_format($totalPemasukan,0,',','.') }}">Rp {{ number_format($totalPemasukan,0,',','.') }}</div><a class="kn-kpi-foot" href="{{ route('billing') }}">Ringkasan keuangan</a></article>
+    <article class="kn-card kn-kpi" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'dashboard','kind'=>'all'], false) }}"><div class="kn-kpi-top">Total pelanggan<span class="kn-kpi-icon">@include('partials.kn-icon',['name'=>'users'])</span></div><div class="kn-kpi-value">{{ number_format($totalPelanggan,0,',','.') }}</div><button type="button" class="kn-kpi-foot kn-stat-open">Lihat rincian</button></article>
+    <article class="kn-card kn-kpi" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'dashboard','kind'=>'paid'], false) }}"><div class="kn-kpi-top">Sudah bayar<span class="kn-kpi-icon green">@include('partials.kn-icon',['name'=>'check'])</span></div><div class="kn-kpi-value" style="color:#166534">{{ number_format($paidCount,0,',','.') }}</div><button type="button" class="kn-kpi-foot kn-stat-open">Lihat rincian</button></article>
+    <article class="kn-card kn-kpi" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'dashboard','kind'=>'unpaid'], false) }}"><div class="kn-kpi-top">Belum lunas<span class="kn-kpi-icon red">@include('partials.kn-icon',['name'=>'alert'])</span></div><div class="kn-kpi-value">{{ number_format($unpaidCount,0,',','.') }}</div><button type="button" class="kn-kpi-foot kn-stat-open">Lihat rincian</button></article>
+    <article class="kn-card kn-kpi" data-kn-stat data-url="{{ route('statistics.detail', ['scope'=>'dashboard','kind'=>'income'], false) }}"><div class="kn-kpi-top">Pemasukan bulan ini<button id="knPrivacy" class="kn-kpi-icon" type="button" style="border:0;cursor:pointer" aria-pressed="false" aria-label="Sembunyikan nominal pemasukan">@include('partials.kn-icon',['name'=>'eye'])</button></div><div class="kn-kpi-value" id="knRevenue" data-value="Rp {{ number_format($totalPemasukan,0,',','.') }}">Rp {{ number_format($totalPemasukan,0,',','.') }}</div><button type="button" class="kn-kpi-foot kn-stat-open">Lihat rincian</button></article>
 </div>
 
 <div class="kn-dashboard-main">
@@ -24,7 +24,7 @@
         <div class="kn-chart-head"><div><h2>Pemasukan tahunan</h2><span class="kn-chart-meta">Transaksi lunas · {{ $year }}</span></div>
             <form action="{{ route('dashboard') }}" method="GET" style="margin:0;display:flex;gap:6px">
                 <label for="chartYear" style="position:absolute;width:1px;height:1px;overflow:hidden">Tahun grafik</label>
-                <select id="chartYear" name="chart_year" onchange="this.form.submit()" style="background:#fff;color:#19367e;border:0;padding:7px 9px;min-height:35px;font-size:12px;font-weight:700">
+                <select id="chartYear" name="chart_year" onchange="this.form.requestSubmit()" style="background:#fff;color:#19367e;border:0;padding:7px 9px;min-height:35px;font-size:12px;font-weight:700">
                     @for($y=$now->year;$y>=max(2000,$now->year-5);$y--)<option value="{{ $y }}" @selected($year===$y)>{{ $y }}</option>@endfor
                     @if($year < $now->year-5)<option value="{{ $year }}" selected>{{ $year }}</option>@endif
                 </select>

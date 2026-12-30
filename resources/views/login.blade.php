@@ -25,6 +25,7 @@
             <div class="login-form-inner">
                 <img class="mobile-logo" src="{{ asset('khalifa/logo.webp') }}" alt="Khalifa Network">
                 <div class="login-title"><h2>Masuk ke sistem</h2><p>Gunakan akun Admin, Manager, atau Kolektor.</p></div>
+                @if(session('success'))<div role="status" style="background:#e8f7ef;color:#166534;border:1px solid #bbebce;padding:12px;border-radius:10px;font-size:13px;margin-bottom:12px">{{ session('success') }}</div>@endif
                 @if(session('error'))<div class="login-error" role="alert">{{ session('error') }}</div>@endif
                 @if($errors->any())<div class="login-error" role="alert">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
                 <form action="{{ url('/login') }}" method="POST">

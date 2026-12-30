@@ -584,6 +584,21 @@
                 </div>
             @endif
 
+            @if(session('kn_import_summary'))
+                @php
+                    $summary = session('kn_import_summary');
+                @endphp
+                <div class="alert alert-success" role="status">
+                    <strong>Hasil import:</strong> {{ $summary['added'] }} ditambahkan · {{ $summary['duplicate'] }} duplikat dilewati · {{ $summary['invalid'] }} baris tidak valid.
+                    @if($summary['issues'])
+                        <details style="margin-top:8px"><summary>Lihat baris yang perlu diperbaiki (maks. 20)</summary>
+                            @foreach($summary['issues'] as $issue)
+                                <div>{{ $issue }}</div>
+                            @endforeach
+                        </details>
+                    @endif
+                </div>
+            @endif
             <div class="page-header">
                 <div>
                     <h1>Data Pelanggan</h1>
@@ -864,7 +879,7 @@
 
     {{-- MODAL IMPORT PELANGGAN --}}
     <div id="importModal" class="modal">
-        <div class="modal-content">
+        <div class="modal-content" style="max-height:90vh;overflow-y:auto">
             <h2>Import Pelanggan</h2>
 
             <p class="modal-description">
@@ -872,6 +887,26 @@
                 Pelanggan yang diimpor akan ditempatkan pada titik layanan yang dipilih.
             </p>
 
+            <div style="background:#eff6ff;padding:12px;border-radius:10px;margin:12px 0;font-size:12px;line-height:1.6">
+                <strong>Cara import pelanggan</strong>
+                <ol style="padding-left:18px;margin:6px 0">
+                    <li><a href="{{ route('pelanggan.download-template') }}" data-no-loading>Unduh template CSV</a>. Jangan ubah judul kolom.</li>
+                    <li>Isi nama pelanggan dan <strong>package_id</strong> sesuai ID di bawah. Nomor WhatsApp dan alamat boleh kosong. Di Excel format nomor sebagai teks agar angka 0 tidak hilang.</li>
+                    <li>Simpan sebagai CSV UTF-8 (koma atau titik koma). Pilih titik layanan dan unggah.</li>
+                    <li>Nama dan nomor yang sama akan dilewati; baris tanpa nama atau paket valid dilaporkan.</li>
+                </ol>
+                <details><summary style="cursor:pointer;font-weight:700">Daftar ID paket yang valid</summary>
+                    <div style="max-height:140px;overflow:auto">
+                        @if($pakets->isEmpty())
+                            <div>Buat paket dahulu.</div>
+                        @else
+                            @foreach($pakets as $paket)
+                                <div><strong>{{ $paket->id }}</strong> — {{ $paket->package_name }}</div>
+                            @endforeach
+                        @endif
+                    </div>
+                </details>
+            </div>
             <form action="{{ route('pelanggan.import') }}"
                   method="POST"
                   enctype="multipart/form-data">
@@ -895,7 +930,7 @@
                             required>
                         <option value="">Pilih titik layanan</option>
                         @foreach($servicePoints as $sp)
-                            <option value="{{ $sp->id }}">
+                            <option value="{{ $sp->id }}" @selected(old('service_point_id') == $sp->id)>
                                 {{ $sp->name }}
                             </option>
                         @endforeach

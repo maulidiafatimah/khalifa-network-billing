@@ -45,3 +45,6 @@ Khalifa_Full_Backup*/
 /.zed/
 /.phpunit.cache/
 .phpunit.result.cache
+/deployment/wa.env
+/deployment/.env
+/deployment/*.local.env

@@ -15,7 +15,8 @@
             && nav?.type !== 'back_forward') saved = item;
     } catch (_) { /* Storage may be disabled. Forms still work. */ }
 
-    const mainScroll = () => document.querySelector('body.kn-staff main, body.kn-staff .main, body.kn-staff .pay-main, body.kn-staff .acs-main');
+    const scrollAreas = () => Array.from(document.querySelectorAll('body.kn-staff .kn-main, body.kn-staff .main, body.kn-staff .pay-main, body.kn-staff .acs-main, body.kn-staff main'));
+    const mainScroll = () => scrollAreas().find(el => el.scrollHeight > el.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(el).overflowY)) || scrollAreas()[0];
     const wraps = () => Array.from(document.querySelectorAll('.table-wrap,.table-responsive,.table-wrapper,.pay-table-wrap,.acs-table-wrap,.pkg-table-wrap'));
     function remember() {
         const state = {};
@@ -26,7 +27,7 @@
         try {
             sessionStorage.setItem(key, JSON.stringify({
                 path: route, time: Date.now(), windowY: window.scrollY,
-                mainY: main?.scrollTop || 0, tables: wraps().map(x => x.scrollLeft), lists: state
+                mainY: main?.scrollTop || 0, areas: scrollAreas().map(el => el.scrollTop), tables: wraps().map(x => x.scrollLeft), lists: state
             }));
         } catch (_) {}
     }
@@ -39,7 +40,8 @@
         // Setting positions directly avoids smooth animations and modal focus jumps.
         document.documentElement.classList.add('kn-ux-restoring');
         window.scrollTo({top: Number(saved.windowY) || 0, behavior: 'instant'});
-        if (main) main.scrollTop = Number(saved.mainY) || 0;
+        if (Array.isArray(saved.areas)) scrollAreas().forEach((el,i) => { el.scrollTop = Number(saved.areas[i]) || 0; });
+        else if (main) main.scrollTop = Number(saved.mainY) || 0;
         wraps().forEach((el, i) => { if (Array.isArray(saved.tables)) el.scrollLeft = Number(saved.tables[i]) || 0; });
         requestAnimationFrame(() => document.documentElement.classList.remove('kn-ux-restoring'));
     }
@@ -111,7 +113,15 @@
     // Do not disable a named submit button: Laravel must receive its name/value.
     document.addEventListener('submit', event => {
         const form = event.target;
-        if (event.defaultPrevented || !ownPost(form, event.submitter) || form.hasAttribute('data-kn-wa-permission')) return;
+        if (event.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+        if ((form.method || 'get').toLowerCase() === 'get' && !form.hasAttribute('data-kn-ux-skip') && (!form.target || form.target === '_self')) {
+            try {
+                const url = new URL(form.action,location.href);
+                if (url.origin === location.origin && url.pathname === route) queueMicrotask(() => { if (!event.defaultPrevented) remember(); });
+            } catch (_) {}
+            return;
+        }
+        if (!ownPost(form, event.submitter) || form.hasAttribute('data-kn-wa-permission')) return;
         if (pending.has(form)) {
             event.preventDefault();
             return;
@@ -126,7 +136,17 @@
         });
     });
 
+    document.addEventListener('click', event => {
+        const a = event.target.closest?.('a[href]');
+        if (!a || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || a.download || (a.target && a.target !== '_self') || a.closest('.sidebar,.kn-sidebar,#knSidebar') || a.hasAttribute('data-kn-ux-skip')) return;
+        try {
+            const url = new URL(a.href,location.href);
+            if (url.origin === location.origin && url.pathname === route && url.search !== location.search && !url.hash) remember();
+        } catch (_) {}
+    });
+
     window.KhalifaUX = {
+        remember,
         get restoring() { return Boolean(saved); },
         listState(name) { return saved?.lists?.[name] || null; },
         registerList(name, getter) { lists.set(name, getter); },
